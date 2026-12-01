@@ -256,6 +256,8 @@ void main() {
       // Checked before upload, against the key OpenDash carries.
       expect(sign.indexOf('pkeyutl -verify'), lessThan(sign.indexOf('upload-pages-artifact')));
       expect(sign, contains("'CATALOG_PUBLIC_KEY'"));
+      expect(sign, contains('secrets.CATALOG_SIGNING_KEY_PASSPHRASE'));
+      expect(sign, contains('-passin env:CATALOG_SIGNING_KEY_PASSPHRASE'));
       expect(sign, contains('rm -f "\$RUNNER_TEMP/catalog-key.pem"'));
       expect(sign, isNot(contains('deploy-pages')));
 
@@ -267,7 +269,10 @@ void main() {
       expect(deploy, isNot(contains('secrets.')));
       expect(deploy, isNot(contains('actions/checkout')));
 
-      expect(RegExp(r'secrets\.(\w+)').allMatches(c).map((m) => m.group(1)).toSet(), {'CATALOG_SIGNING_KEY'});
+      expect(RegExp(r'secrets\.(\w+)').allMatches(c).map((m) => m.group(1)).toSet(), {
+        'CATALOG_SIGNING_KEY',
+        'CATALOG_SIGNING_KEY_PASSPHRASE',
+      });
       expect(c, isNot(contains('contents: write')));
     });
 

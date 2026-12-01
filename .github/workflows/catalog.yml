@@ -10,8 +10,9 @@
 # it already has. So the private key is the thing to protect: whoever holds
 # it decides which apps, signed by whom, every dashboard offers to install.
 #   - the key (CATALOG_SIGNING_KEY, the PEM file) belongs to the "catalog"
-#     environment, not the repository, and that environment should require a
-#     reviewer's approval and allow only main;
+#     environment, not the repository; if it is encrypted, its passphrase
+#     (CATALOG_SIGNING_KEY_PASSPHRASE) belongs there too. That environment
+#     should require a reviewer's approval and allow only main;
 #   - a pull request runs the checks only, never the signing job, and with no
 #     secret;
 #   - signing and deploying are two jobs: "sign" holds the key and has no
@@ -118,6 +119,7 @@ jobs:
         id: sign
         env:
           CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+          CATALOG_SIGNING_KEY_PASSPHRASE: ${{ secrets.CATALOG_SIGNING_KEY_PASSPHRASE }}
         run: |
           if [ -z "$CATALOG_SIGNING_KEY" ]; then
             echo "The catalog environment has no CATALOG_SIGNING_KEY. Set it in the repository's \"catalog\" environment."
@@ -128,8 +130,8 @@ jobs:
           ( umask 077 && printf '%s\n' "$CATALOG_SIGNING_KEY" > "$KEY" )
           mkdir -p _site/catalog/v1
           cp catalog/catalog.json _site/catalog/v1/catalog.json
-          openssl pkeyutl -sign -inkey "$KEY" -rawin -in catalog/catalog.json | base64 -w0 > _site/catalog/v1/catalog.json.sig
-          openssl pkey -in "$KEY" -pubout -out "$RUNNER_TEMP/catalog-pub.pem"
+          openssl pkeyutl -sign -inkey "$KEY" -passin env:CATALOG_SIGNING_KEY_PASSPHRASE -rawin -in catalog/catalog.json | base64 -w0 > _site/catalog/v1/catalog.json.sig
+          openssl pkey -in "$KEY" -passin env:CATALOG_SIGNING_KEY_PASSPHRASE -pubout -out "$RUNNER_TEMP/catalog-pub.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/catalog-pub.pem" -outform DER | tail -c 32 | base64 -w0 > "$RUNNER_TEMP/catalog-pub.b64"
           echo "issued=$(jq -er '.issued' catalog/catalog.json)" >> "$GITHUB_OUTPUT"
 
