@@ -567,6 +567,14 @@ final regionsFor = {
   'classic': classicRegions,
   'apex': apexWithShadeRegions,
   'cockpit': cockpitRegions,
+  'wild-mood': [
+    ...bottomStripRegions,
+    'wild-speed', 'wild-speed-unit', 'wild-battery', 'dash-trunk', 'wild-drive-mode',
+    'footer-hill-hold', 'footer-high-beam', 'footer-low-beam', 'footer-drl',
+    'wild-charge-soc', 'wild-charge-label',
+    for (final label in ['MOTOR', 'BATTERY', 'TORQUE', 'CHARGING POWER', 'ENERGY USED', 'BATTERY TEMP', 'CHARGE STARTED'])
+      'wild-value-$label',
+  ],
   'test-bottom-strip': bottomStripRegions,
   'test-top-right-pull': topRightPullRegions,
   'test-right-edge': regions,
@@ -576,6 +584,11 @@ final tapsFor = {
   'classic': classicTaps,
   'apex': apexWithShadeTaps,
   'cockpit': cockpitTaps,
+  'wild-mood': {
+    ...taps,
+    'wild-battery': (DashTouch.control, DashTouch.control),
+    'dash-trunk': (DashTouch.min, DashTouch.min),
+  },
   'test-bottom-strip': taps,
   'test-top-right-pull': taps,
   'test-right-edge': taps,
@@ -1410,7 +1423,15 @@ void noticesAndLock() {
             final k = tester.getRect(find.byType(Keypad));
             final keypad = Rect.fromLTRB(k.left * scale, k.top * scale, k.right * scale, k.bottom * scale);
             for (final r in lockRegions.where((r) => r.startsWith('lock-') && !const {'lock-version', 'lock-not-connected', 'lock-brightness'}.contains(r))) {
-              if (d.rect(r) case final rect?) expect(rect.right, lessThanOrEqualTo(keypad.left - LockStyle.keypadClearance + 0.5), reason: r);
+              if (d.rect(r) case final rect?) {
+                if (!theme.host.lock.footerFace) {
+                  expect(rect.right, lessThanOrEqualTo(keypad.left - LockStyle.keypadClearance + 0.5), reason: r);
+                } else if (r == 'lock-time' || r == 'lock-date') {
+                  expect(rect.top, greaterThanOrEqualTo(keypad.bottom - 0.5), reason: r);
+                } else {
+                  expect(rect.overlaps(keypad.deflate(0.5)), isFalse, reason: r);
+                }
+              }
             }
             for (final MapEntry(key: id, value: (w, h)) in lockTaps.entries) {
               final r = d.rect(id);

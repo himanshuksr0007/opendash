@@ -2,7 +2,7 @@
 
 const kBundledCatalogJson = r'''{
   "schema": 1,
-  "issued": 2,
+  "issued": 3,
   "apps": [
     {
       "id": "android-auto",
@@ -208,6 +208,12 @@ const kBundledCatalogJson = r'''{
       "name": "Terrain",
       "blurb": "Ridgelines that roll toward you as you ride",
       "channel": "beta",
+      "minOpenDash": 49953
+    },
+    {
+      "id": "wild-mood",
+      "name": "Wild Mood",
+      "blurb": "Illustrated forest and wildlife on the ride and charging faces",
       "minOpenDash": 49953
     }
   ]

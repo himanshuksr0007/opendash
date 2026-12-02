@@ -22,6 +22,7 @@ class HeroView {
     this.wordText,
     this.dial = 0,
     this.dialMax = 120,
+    this.speed,
   });
   final HeroKind kind;
 
@@ -29,6 +30,8 @@ class HeroView {
   final String text;
   final String unit;
   final bool stale;
+  /// The actual speed in the displayed unit, including while in reverse.
+  final int? speed;
   final StateWord? word;
   final String? wordText;
 
@@ -47,12 +50,13 @@ class HeroView {
       other.text == text &&
       other.unit == unit &&
       other.stale == stale &&
+      other.speed == speed &&
       other.word == word &&
       other.wordText == wordText &&
       other.dial == dial &&
       other.dialMax == dialMax;
   @override
-  int get hashCode => Object.hash(kind, text, unit, stale, word, wordText, dial, dialMax);
+  int get hashCode => Object.hash(kind, text, unit, stale, speed, word, wordText, dial, dialMax);
 }
 
 class PowerView {
@@ -410,9 +414,11 @@ class ChargingView {
     required this.limit,
     required this.ranges,
     required this.distanceUnit,
+    this.stale = false,
   });
 
   final int? soc;
+  final bool stale;
 
   /// Core's status line, as on the lock screen ("Hypercharging",
   /// "Charging slowly", "Charged. Safe to unplug").
@@ -453,6 +459,7 @@ class ChargingView {
   bool operator ==(Object other) =>
       other is ChargingView &&
       other.soc == soc &&
+      other.stale == stale &&
       other.status == status &&
       other.charging == charging &&
       other.complete == complete &&
@@ -470,7 +477,7 @@ class ChargingView {
       _same(other.ranges, ranges) &&
       other.distanceUnit == distanceUnit;
   @override
-  int get hashCode => Object.hash(soc, status, charging, complete, notCharging, balancing, charger, to80At, fullAt, rateKw, addedKwh, started,
+  int get hashCode => Object.hash(soc, stale, status, charging, complete, notCharging, balancing, charger, to80At, fullAt, rateKw, addedKwh, started,
       pack, tempUnit, limit, Object.hashAll(ranges), distanceUnit);
 }
 

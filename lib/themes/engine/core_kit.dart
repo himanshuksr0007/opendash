@@ -195,6 +195,7 @@ final heroViewProvider = Provider<HeroView>((ref) {
         state: v.vehicleState,
         hold: v.hillHoldActive,
         stale: v.hhmisStale,
+        connected: v.hhmisKnown,
         assist: v.parkAssist,
         cruise: v.cruiseMode == CruiseMode.active ? v.cruiseSetSpeed : null,
         peak: v.peaks.speedKmh,
@@ -203,7 +204,8 @@ final heroViewProvider = Provider<HeroView>((ref) {
   final dialMax = speedDialMax(v.peak, useMiles);
   final dial = v.stale ? 0.0 : (toDisplayDistanceD(v.speed.toDouble(), useMiles) / dialMax).clamp(0.0, 1.0);
   HeroView hero({required HeroKind kind, required String text, bool stale = false, StateWord? word, String? wordText}) =>
-      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax);
+      HeroView(kind: kind, text: text, unit: unit, stale: stale, word: word, wordText: wordText, dial: dial, dialMax: dialMax,
+          speed: stale || !v.connected ? null : toDisplayDistance(v.speed, useMiles));
   // A number or letter that stopped arriving must not look live, as
   // Classic's dial: a P, R or H from stale data is no more true than a speed.
   if (v.stale) return hero(kind: HeroKind.speed, text: '—', stale: true, word: StateWord.noData, wordText: 'NO DATA');
@@ -215,7 +217,7 @@ final heroViewProvider = Provider<HeroView>((ref) {
   if (v.speed == 0 && v.hold) return hero(kind: HeroKind.hold, text: 'H', word: StateWord.hillHold, wordText: 'HILL HOLD');
   final (StateWord? word, String? text) = switch (v) {
     _ when v.assist => (StateWord.parkAssist, 'PARK ASSIST'),
-    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, assist: _, peak: _) =>
+    (cruise: final int set, speed: _, reverse: _, state: _, hold: _, stale: _, connected: _, assist: _, peak: _) =>
       (StateWord.cruise, 'CRUISE ${toDisplayDistance(set, useMiles)}'),
     _ when v.speed == 0 && v.state == VehicleState.ready => (StateWord.ready, 'READY'),
     _ => (null, null),
@@ -404,6 +406,7 @@ ChargingView chargingViewFor(VehicleData v, ChargeEnergyState e,
 
   final l = v.thermalLimits;
   return ChargingView(
+    stale: !v.hhmisKnown,
     soc: v.socKnown ? v.batterySoc : null,
     status: chargeLabel(v),
     charging: charging,
@@ -908,34 +911,39 @@ class _KeyFace extends ConsumerWidget {
       ground: _groundUnder(ref, style, p),
       builder: (dim) {
         final fg = dim(foreground ?? style.foreground ?? p.bone);
-        return Container(
+        return SizedBox(
           width: size.width,
           height: size.height,
-          decoration: BoxDecoration(
-            color: dim(fill ?? style.fill ?? p.inkLift),
-            borderRadius: BorderRadius.circular(style.radius),
-            border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if ((style.customGlyph ?? glyph) case final g?) ...[g(fg), const SizedBox(width: 8)],
-              Flexible(
-                child: Text(
-                  style.upperCase ? label.toUpperCase() : label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: style.fontFamily ?? DashText.family,
-                    fontSize: style.labelSize,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 2,
-                    color: fg,
-                  ),
-                ),
+          child: Padding(
+            padding: style.faceInsets,
+            child: Container(
+              decoration: BoxDecoration(
+                color: dim(fill ?? style.fill ?? p.inkLift),
+                borderRadius: BorderRadius.circular(style.radius),
+                border: style.border == null ? null : Border.all(color: dim(style.border!), width: 2),
               ),
-            ],
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if ((style.customGlyph ?? glyph) case final g?) ...[g(fg), const SizedBox(width: 8)],
+                  Flexible(
+                    child: Text(
+                      style.upperCase ? label.toUpperCase() : label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: style.fontFamily ?? DashText.family,
+                        fontSize: style.labelSize,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 2,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -1339,6 +1347,13 @@ class BackgroundLayer extends StatelessWidget {
         SolidBackground(:final color) => ColoredBox(color: color),
         GradientBackground(:final colors, :final stops, :final begin, :final end) => DecoratedBox(
             decoration: BoxDecoration(gradient: LinearGradient(colors: colors, stops: stops, begin: begin, end: end)),
+          ),
+        AssetBackground(:final asset, :final wash) => Image.asset(
+            asset,
+            fit: BoxFit.fill,
+            color: wash,
+            colorBlendMode: BlendMode.srcOver,
+            excludeFromSemantics: true,
           ),
         ImageBackground() => throw UnimplementedError('image backgrounds are not built'),
       };

@@ -482,8 +482,11 @@ class DesignCanvas extends ConsumerWidget {
     // `IKanziView.setTouchDisabled(true)` in that grace window; we do the
     // same so a trailing tap doesn't fire a stale action.
     final touchDisabled = ref.watch(vehicleProvider.select((v) => v.touchDisabled));
+    final lockGround = ref.watch(screenStateProvider.select((s) => s == ScreenState.locked))
+        ? ref.watch(activeSkinProvider.select((s) => s.host.lock.keyPalette?.ink))
+        : null;
     return ColoredBox(
-      color: ref.watch(uiThemeProvider).ink,
+      color: lockGround ?? ref.watch(uiThemeProvider).ink,
       child: LayoutBuilder(
         builder: (context, box) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
@@ -579,9 +582,16 @@ class _ChromeState extends ConsumerState<_Chrome> {
     final peek = ref.watch(statusBarPeekProvider);
     final collapsed = overlay && !peek;
     if (overlay) _toolbarMounted = true;
-    final pull = ref.watch(activeSkinProvider.select((t) => t.host.quickControls));
+    final host = ref.watch(activeSkinProvider.select((t) => t.host));
+    final pull = host.quickControls;
     final bottom = ref.watch(stripAtBottomProvider);
-    final swipeUp = bottom && ref.watch(activeSkinProvider.select((t) => t.host.appsEntry.contains(AppsEntry.swipeUp)));
+    final onCharge = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
+    final footer = ref.watch(footerSignalsProvider);
+    final transparentFooter = bottom && host.transparentStatusFooter;
+    final statusHeight = bottom && host.hasStatusCenter
+        ? StatusBar.centeredFooterHeight
+        : StatusBar.height;
+    final swipeUp = bottom && !onCharge && host.appsEntry.contains(AppsEntry.swipeUp);
     // A theme that pulls its quick controls from the top: a pull down
     // anywhere on the strip, or on its right half.
     final pulls = !collapsed && !bottom && pull != QuickControlsPull.rightEdge;
@@ -590,6 +600,31 @@ class _ChromeState extends ConsumerState<_Chrome> {
       uiSwipe('ctl-pull', {'from': pull == QuickControlsPull.topPull ? 'top' : 'top-right'});
       ref.read(controlPanelOpenProvider.notifier).open();
     }
+
+    final statusBar = StatusBar(
+      arrows: !bottom || footer,
+      headlamps: !footer && !(bottom && onCharge),
+      dashboardFooter: bottom,
+    );
+    final statusContent = swipeUp
+        ? Stack(children: [
+            statusBar,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: StatusBar.height,
+              child: AppsSwipeZone(showHint: !host.hasStatusCenter),
+            ),
+          ])
+        : EdgeSwipe(
+            key: const ValueKey('ctl-pull-zone'),
+            target: 'ctl-pull',
+            down: true,
+            accepts: (start) => pulls && fromRight(start),
+            onSwipe: open,
+            child: statusBar,
+          );
 
     return Stack(
       fit: StackFit.expand,
@@ -624,8 +659,8 @@ class _ChromeState extends ConsumerState<_Chrome> {
           curve: Curves.easeOut,
           left: 0,
           right: 0,
-          top: bottom ? 768 - StatusBar.height : collapsed ? -StatusBar.height : 0,
-          height: StatusBar.height,
+          top: bottom ? 768 - statusHeight : collapsed ? -statusHeight : 0,
+          height: statusHeight,
           // Opaque so a peek covers the toolbar instead of blending with it.
           // A tap on the peeking bar keeps it for another three seconds.
           child: GestureDetector(
@@ -633,22 +668,13 @@ class _ChromeState extends ConsumerState<_Chrome> {
             onTap: peek ? ref.read(statusBarPeekProvider.notifier).peek : null,
             // The strip's own cells still take taps.
             child: RepaintBoundary(
-              child: ColoredBox(
-                color: ref.watch(uiThemeProvider).ink,
-                // At the bottom edge the swipe up into Apps starts on the
-                // strip itself; it only listens, so the cells under it
-                // still take their taps.
-                child: swipeUp
-                    ? const Stack(children: [StatusBar(arrows: false), Positioned.fill(child: AppsSwipeZone())])
-                    : EdgeSwipe(
-                        key: const ValueKey('ctl-pull-zone'),
-                        target: 'ctl-pull',
-                        down: true,
-                        accepts: (start) => pulls && fromRight(start),
-                        onSwipe: open,
-                        child: StatusBar(arrows: !bottom),
-                      ),
-              ),
+              child: transparentFooter
+                  ? statusContent
+                  : ColoredBox(
+                      key: const ValueKey('status-strip-background'),
+                      color: ref.watch(uiThemeProvider).ink,
+                      child: statusContent,
+                    ),
             ),
           ),
         ),

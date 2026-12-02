@@ -16,6 +16,7 @@ import 'package:opendash/state/settings_state.dart';
 import 'package:opendash/state/theme_choice.dart';
 import 'package:opendash/state/whats_new.dart';
 import 'package:opendash/state/theme_offer.dart';
+import 'package:opendash/state/theme_states.dart';
 import 'package:opendash/state/theme_trial.dart';
 import 'package:opendash/themes/engine/theme_api.dart';
 import 'package:opendash/themes/registry.dart';
@@ -61,6 +62,16 @@ void main() {
 
   setUp(AnalyticsLogger.instance.resetForTest);
   tearDown(PrefsService.resetForTest);
+
+  testWidgets('Wild Mood is selectable before the catalogue announces it', (tester) async {
+    await prefs({PrefsKeys.themeSeen: 'classic,apex'});
+    final c = await boot(tester, themes: const [
+      {'id': 'classic', 'name': 'Classic'},
+      {'id': 'apex', 'name': 'Apex'},
+    ]);
+    expect(c.read(themeOfferBatchProvider), isNot(contains('wild-mood')));
+    expect(c.read(selectableThemesProvider).map((skin) => skin.id), contains('wild-mood'));
+  });
 
   test('every install, fresh or updated, knows only Classic and keeps it: a fresh one meets Apex too', () async {
     await prefs({PrefsKeys.usagePingCounted: true});

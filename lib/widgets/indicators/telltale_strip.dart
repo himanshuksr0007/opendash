@@ -110,7 +110,9 @@ List<Telltale> telltalesFor(VehicleData v, [DashTheme t = DashTheme.dark, bool u
 /// at the dashboard's 72px margin: a centred row would sit on the dial's
 /// "60" scale numeral. Tapping a symbol names it in a toast.
 class TelltaleStrip extends ConsumerWidget {
-  const TelltaleStrip({super.key});
+  const TelltaleStrip({super.key, this.includeHillHold = true});
+
+  final bool includeHillHold;
 
   static const height = 36.0;
   static const iconSize = 28.0;
@@ -149,7 +151,7 @@ class TelltaleStrip extends ConsumerWidget {
     final bypassTelltale = standBypassTelltale(settings, theme);
     final items = telltalesFor(VehicleData(
       cruiseMode: cruise,
-      hillHoldActive: hill,
+      hillHoldActive: includeHillHold && hill,
       apbActive: apb,
       regenNotification: regen,
       regenMode: regenMode,

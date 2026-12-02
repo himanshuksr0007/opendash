@@ -19,7 +19,9 @@ import 'edge_swipe.dart';
 /// bar stays: hidden after the first few swipes, the owner lost track of
 /// the gesture.
 class AppsSwipeZone extends ConsumerWidget {
-  const AppsSwipeZone({super.key});
+  const AppsSwipeZone({super.key, this.showHint = true});
+
+  final bool showHint;
 
   /// The whole trip strip: taps pass through to it. The 28 px it used to be
   /// was 3 mm of glass.
@@ -41,7 +43,7 @@ class AppsSwipeZone extends ConsumerWidget {
           HapticFeedback.lightImpact();
           ref.read(appLauncherOpenProvider.notifier).openBySwipe();
         },
-        child: Align(
+        child: showHint ? Align(
           alignment: Alignment.bottomCenter,
           child: AnimatedOpacity(
             duration: DashMotion.normal,
@@ -57,7 +59,7 @@ class AppsSwipeZone extends ConsumerWidget {
               ),
             ),
           ),
-        ),
+        ) : const SizedBox.expand(),
       ),
     );
   }

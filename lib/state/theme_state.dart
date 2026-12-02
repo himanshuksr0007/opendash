@@ -92,7 +92,7 @@ final shownThemeProvider = Provider<DashTheme>((ref) {
   if (!skin.palettes.any((p) => p.palette.name == chosen.name)) {
     chosen = ((chosen.isLight ? skin.defaultDay : null) ?? skin.defaultNight).palette;
   }
-  if (!chosen.isLight) return chosen;
+  if (!chosen.isLight || skin.keepPaletteOnCharging) return chosen;
   final charging = ref.watch(screenStateProvider.select((s) => s == ScreenState.charging));
   return charging ? ref.watch(dayNightStylesProvider.select((s) => s.night)) : chosen;
 });
